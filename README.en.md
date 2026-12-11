@@ -8,11 +8,11 @@ A web simulator for exploring **which everyday facilities are reachable within 1
 
 **Gwanak · Team project**
 
-[@rlghks-kr](https://github.com/rlghks-kr), 김민지 and [@gkswlals104](https://github.com/gkswlals104) jointly developed the Gwanak simulator for Gachon University's P-Practicum project. [Original Gwanak team repository](https://github.com/gkswlals104/P-project)
+[@rlghks-rla](https://github.com/rlghks-rla), 김민지 and [@gkswlals104](https://github.com/gkswlals104) jointly developed the Gwanak simulator for Gachon University's P-Practicum project. [Original Gwanak team repository](https://github.com/gkswlals104/P-project)
 
 **Adelaide and multi-region features · Independent extension**
 
-After the team project, [@rlghks-kr](https://github.com/rlghks-kr) independently sourced and processed Adelaide's public data and implemented its accessibility analysis and site recommendations. The region and language selectors, region-specific data loading and faster initial rendering of the Adelaide map were also part of this independent work.
+After the team project, [@rlghks-rla](https://github.com/rlghks-rla) independently sourced and processed Adelaide's public data and implemented its accessibility analysis and site recommendations. The region and language selectors, region-specific data loading and faster initial rendering of the Adelaide map were also part of this independent work.
 
 ## Getting started
 

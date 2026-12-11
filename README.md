@@ -8,11 +8,11 @@
 
 **관악구 · 팀 프로젝트**
 
-가천대학교 P-실무프로젝트에서 [@rlghks-kr](https://github.com/rlghks-kr), 김민지, [@gkswlals104](https://github.com/gkswlals104)가 함께 개발했습니다. [관악구 팀 저장소](https://github.com/gkswlals104/P-project)
+가천대학교 P-실무프로젝트에서 [@rlghks-rla](https://github.com/rlghks-rla), 김민지, [@gkswlals104](https://github.com/gkswlals104)가 함께 개발했습니다. [관악구 팀 저장소](https://github.com/gkswlals104/P-project)
 
 **애들레이드와 다지역 기능 · 개인 확장**
 
-팀 프로젝트 이후 [@rlghks-kr](https://github.com/rlghks-kr)가 애들레이드 공개 자료 조사와 전처리, 애들레이드 접근성 분석과 후보 추천을 단독으로 구현했습니다. 지역 및 언어 전환, 지역별 데이터 로딩, 애들레이드 초기 지도 로딩 개선도 개인 확장에 포함됩니다.
+팀 프로젝트 이후 [@rlghks-rla](https://github.com/rlghks-rla)가 애들레이드 공개 자료 조사와 전처리, 애들레이드 접근성 분석과 후보 추천을 단독으로 구현했습니다. 지역 및 언어 전환, 지역별 데이터 로딩, 애들레이드 초기 지도 로딩 개선도 개인 확장에 포함됩니다.
 
 ## 시작하기
 
