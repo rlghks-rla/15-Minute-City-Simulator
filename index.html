@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>관악구 15분 생활권 v2</title>
+  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css?v=language">
+  <script defer src="vendor/leaflet.js"></script>
+  <script defer src="candidate-evidence.js?v=place-boundary"></script>
+  <script defer src="routing.js?v=mapped-links"></script>
+  <script defer src="grid-access.js?v=mapped-links"></script>
+  <script defer src="language.js?v=population-recommendations"></script>
+  <script defer src="regions.js?v=population-recommendations"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="header-region">
+      <div class="identity" id="homeLink" role="button" tabindex="0" aria-label="처음 화면으로 돌아가기">
+        <span class="brand-mark" aria-hidden="true"><i></i></span>
+        <h1><span id="regionName">관악구</span> <em>15분 생활권</em></h1>
+      </div>
+      <div class="header-selects">
+        <label class="switch-group region-switch" for="regionSelect">
+          <span class="switch-heading">지역</span>
+          <select id="regionSelect">
+            <option value="gwanak">관악구</option>
+            <option value="adelaide">애들레이드</option>
+          </select>
+        </label>
+        <label class="switch-group region-switch" for="languageSelect">
+          <span class="switch-heading">언어</span>
+          <select id="languageSelect">
+            <option value="ko">한국어</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="header-controls">
+      <div class="switch-group transport-switch" role="group" aria-labelledby="transportHeading">
+        <span class="switch-heading" id="transportHeading">이동수단</span>
+        <div class="view-switch">
+          <button type="button" class="mode active" data-transport="foot" aria-pressed="true">도보</button>
+          <button type="button" class="mode" data-transport="bicycle" aria-pressed="false">자전거</button>
+        </div>
+      </div>
+      <div class="switch-group map-switch" role="group" aria-labelledby="mapModeHeading">
+        <span class="switch-heading" id="mapModeHeading">지도 기능</span>
+        <div class="view-switch">
+          <button type="button" class="mode active" id="reachMode" aria-pressed="true">생활권 탐색</button>
+          <button type="button" class="mode" id="coverageMode" aria-pressed="false">사각지대</button>
+          <button type="button" class="mode" id="scenarioMode" aria-pressed="false">개선안 비교</button>
+        </div>
+      </div>
+      <button type="button" id="agentToggle" class="agent-toggle" aria-haspopup="dialog" aria-expanded="false" aria-controls="agentPanel">AI</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar" aria-label="검색과 결과">
+      <section class="controls">
+        <form id="reachForm" class="mode-form">
+          <label for="placeSearch">출발지 검색</label>
+          <div class="input-line">
+            <input id="placeSearch" type="search" placeholder="아파트·시설명이나 주소 검색" autocomplete="off" aria-controls="placeOptions">
+            <button type="submit" class="go">검색</button>
+          </div>
+          <div id="placeOptions" class="suggestions" hidden></div>
+          <p class="search-tip">지도에서 출발지를 찍어도 15분 생활권이 열려요.</p>
+        </form>
+        <form id="scenarioForm" class="mode-form scenario-form" hidden>
+          <div class="scenario-form-heading">
+            <label for="scenarioOrigin">검토할 지역 검색</label>
+            <button class="scenario-demo" type="button" id="scenarioDemo">난향동 예시 불러오기</button>
+          </div>
+          <div class="scenario-origin-field">
+            <div class="input-line">
+              <input id="scenarioOrigin" type="search" placeholder="아파트·시설명이나 주소 검색" autocomplete="off" aria-controls="scenarioOriginOptions">
+              <button type="submit" class="go">검색</button>
+            </div>
+            <div id="scenarioOriginOptions" class="suggestions" hidden></div>
+            <p class="search-tip">지도에서 검토할 지점을 고르려면 아래 ‘출발지’를 눌러 주세요.</p>
+          </div>
+          <label for="scenarioType">추가할 시설 유형</label>
+          <select id="scenarioType">
+            <option value="hospital-care">병원급 진료</option>
+          </select>
+          <div class="recommendation-controls" id="recommendationControls">
+            <button type="button" class="go" id="recommendCandidates" aria-describedby="recommendationNote">후보 추천</button>
+            <p id="recommendationNote" class="routing-note">후보 1은 검토 지역의 신규 수혜 인구로 비교해요. 후보 2는 다른 주민에게도 혜택을 주는 부지를 우선하고, 그런 곳이 없으면 대체 부지를 찾아요. 후보 간 직선거리 250m 이상을 우선해요.</p>
+            <p id="recommendationStatus" class="routing-note" role="status" hidden></p>
+          </div>
+          <div class="scenario-pickers" role="group" aria-label="지도에 지정할 위치">
+            <button type="button" data-scenario-target="origin" aria-pressed="false">출발지</button>
+            <button type="button" data-scenario-target="one" aria-pressed="true">후보 1</button>
+            <button type="button" data-scenario-target="two" aria-pressed="false">후보 2</button>
+          </div>
+          <div class="scenario-pick-help">
+            <p id="scenarioHint" class="hint">지도에서 후보 1의 가상 출입구를 찍어 주세요.</p>
+            <button class="scenario-demo" type="button" id="scenarioClear" hidden>후보 지우기</button>
+          </div>
+        </form>
+        <div id="coverageForm" hidden>
+          <form id="coverageSearchForm" class="mode-form">
+            <label for="coverageSearch">진단할 장소 검색</label>
+            <div class="input-line">
+              <input id="coverageSearch" type="search" placeholder="아파트·시설명이나 주소 검색" autocomplete="off" aria-controls="coverageOptions">
+              <button type="submit" class="go">검색</button>
+            </div>
+            <div id="coverageOptions" class="suggestions" hidden></div>
+            <p id="coverageSearchError" class="routing-note" role="status" hidden></p>
+            <p class="search-tip" id="coverageSearchTip">지도에서 거주 격자를 눌러도 진단을 볼 수 있어요.</p>
+          </form>
+          <div id="coverageSearchResult" hidden>
+            <div class="scenario-form-heading">
+              <p id="coverageLocationNote" class="routing-note" role="status"></p>
+              <button id="coverageLocationClear" class="scenario-demo" type="button">지우기</button>
+            </div>
+            <div id="coverageGridPicker" hidden>
+              <label for="coverageGridChoice">진단할 격자</label>
+              <select id="coverageGridChoice"></select>
+            </div>
+          </div>
+          <label for="coverageType">지도에서 볼 시설 유형</label>
+          <select id="coverageType"></select>
+        </div>
+        <details class="travel-settings" id="travelSettings">
+          <summary>이동 조건</summary>
+          <div class="travel-settings-body">
+            <div class="speed-setting">
+              <label for="speed" id="speedLabel">평지 기준 보행 속도</label>
+              <output id="speedValue" for="speed">1.4 m/s</output>
+              <input id="speed" type="range" min="0.8" max="1.8" step="0.1" value="1.4">
+            </div>
+            <label class="stairs-setting" for="avoidStairs">
+              <input type="checkbox" id="avoidStairs" aria-describedby="stairsNote">
+              계단 제외
+            </label>
+            <p class="routing-note" id="stairsNote">OpenStreetMap에 등록된 계단을 경로에서 제외해요.</p>
+            <p id="walkSlopeNote" class="bike-note"></p>
+            <p id="bikeNote" class="bike-note" hidden>기본 속도는 서울시 주행조사(2022) 기준입니다. 끌고 가는 구간과 도로까지의 연결에는 보행 속도를 적용하며, 경사·신호 대기는 별도로 계산하지 않습니다.</p>
+          </div>
+        </details>
+      </section>
+
+      <section id="reachPanel" class="results" aria-labelledby="resultsTitle">
+        <div class="result-title">
+          <h2 id="resultsTitle">도보 15분 내 생활시설</h2>
+          <output id="facilityCount" aria-live="polite">계산 중</output>
+        </div>
+        <div class="filters" id="filters" role="group" aria-label="시설 유형과 15분 내 도달 가능한 시설 수">
+          <button type="button" data-group="all" aria-pressed="true">전체</button>
+          <button type="button" data-group="shopping" aria-pressed="false">상업</button>
+          <button type="button" data-group="health" aria-pressed="false">의료</button>
+          <button type="button" data-group="education" aria-pressed="false">교육·보육</button>
+          <button type="button" data-group="culture" aria-pressed="false">문화·여가</button>
+          <button type="button" data-group="civic" aria-pressed="false">행정·복지</button>
+        </div>
+        <ul id="facilityList" class="facility-list"></ul>
+      </section>
+      <section id="coveragePanel" class="results coverage-panel" aria-labelledby="coverageTitle" hidden>
+        <div class="result-title"><h2 id="coverageTitle">격자별 15분 접근성</h2></div>
+        <p id="coverageNote" class="coverage-empty" role="status"></p>
+        <div id="coverageProfile" hidden>
+          <div class="coverage-grid-meta">
+            <strong id="coveragePopulation" aria-live="polite"></strong>
+            <span id="coverageGridId"></span>
+          </div>
+          <div class="coverage-map-result">
+            <span id="coverageSelectedType"></span>
+            <strong id="coverageSelectedTime" aria-live="polite"></strong>
+          </div>
+          <p id="coverageResidentialApproach" class="routing-note" hidden>
+            주거지 근처 보행망의 대표 지점을 출발점으로 적용했어요. 점선으로 표시한 연결 경로
+            <strong id="coverageApproachLength"></strong>
+            <span id="coverageApproachTiming"></span>
+            <a id="coverageApproachSeoul" href="https://data.seoul.go.kr/dataList/OA-21208/S/1/datasetView.do" target="_blank" rel="noopener">서울시 도보 네트워크</a>
+            <a id="coverageApproachOsm" href="https://www.openstreetmap.org/" target="_blank" rel="noopener" hidden>OpenStreetMap</a>
+            <a id="coverageApproachRoadview" href="https://map.kakao.com/" target="_blank" rel="noopener" hidden>연결로 로드뷰</a>
+          </p>
+          <p class="search-tip">레이더에서 분야를 누르고 지도에 표시할 시설을 골라 주세요.</p>
+          <div class="coverage-radar-wrap">
+            <svg id="coverageRadar" class="coverage-radar" viewBox="0 0 330 246" role="img"></svg>
+            <div id="coverageRadarOptions" class="radar-options" role="group" aria-label="진단할 시설 분야"></div>
+          </div>
+          <p id="coverageExplanation" class="routing-note"></p>
+          <section class="coverage-service-details" aria-labelledby="coverageServiceTitle">
+            <h3 id="coverageServiceTitle"></h3>
+            <ul id="coverageServices"></ul>
+          </section>
+          <section class="coverage-diagnosis" aria-labelledby="coverageDiagnosisTitle">
+          <h3 id="coverageDiagnosisTitle">이 격자 진단</h3>
+            <ul id="coverageDiagnosisItems"></ul>
+            <p id="coverageDiagnosisNote" class="routing-note"></p>
+            <div id="coverageDiagnosisCompare"></div>
+          </section>
+          <details class="coverage-method routing-note">
+            <summary>대표 서비스 선정 기준</summary>
+            <p>장보기·진료·돌봄 등 분야별 대표 서비스를 살펴봐요. 문화·여가는 공원·놀이터, 도서관, 문화시설, 생활체육을 보고 행정·복지에는 경찰시설을 포함해요. 같은 종류의 시설은 여러 곳이 있어도 1종으로 세어요.</p>
+            <p id="coverageReferences">선정과 집계에 참고할 자료
+              <a href="https://mas.smc.seoul.kr/attach/record/SEOUL/appendix/a11/A0067623.pdf#page=13" target="_blank" rel="noopener">서울시 보행일상권 계획</a> ·
+              <a href="https://kpaj.or.kr/_PR/view/?aidx=30319&amp;bidx=2679" target="_blank" rel="noopener">송혜승·엄선용(2021)</a> ·
+              <a href="https://www.mdpi.com/2413-8851/9/2/36" target="_blank" rel="noopener">Biraghi 외(2025)</a>
+            </p>
+          </details>
+        </div>
+      </section>
+      <section id="scenarioPanel" class="results scenario-panel" aria-labelledby="scenarioTitle" hidden>
+        <div class="result-title"><h2 id="scenarioTitle">시설 추가 전후 비교</h2></div>
+        <div class="share-actions" role="group" aria-label="결과 저장과 재현">
+          <button type="button" id="exportCsv" title="비교표와 분석 조건을 CSV로 저장해요">CSV 저장</button>
+          <button type="button" id="importCsv" title="저장한 CSV의 조건으로 다시 계산해요">CSV 불러오기</button>
+          <input type="file" id="importCsvFile" accept=".csv,text/csv" hidden>
+        </div>
+        <p id="shareStatus" class="routing-note share-status" role="status" hidden></p>
+        <ul id="scenarioResults" class="scenario-results" aria-live="polite"></ul>
+        <p class="routing-note scenario-note">출발지에서 기존 시설과 각 후보의 가상 출입구까지 걸리는 시간을 비교해요.</p>
+        <section class="population-impact" aria-labelledby="impactTitle">
+          <h3 id="impactTitle">15분 도달 인구</h3>
+          <dl id="populationImpact" aria-live="polite"></dl>
+          <div id="effectControls" class="scenario-pickers effect-switch" role="group" aria-label="후보별 개선 효과 지도" hidden>
+            <button type="button" data-scenario-effect="both" aria-pressed="true">함께 보기</button>
+            <button type="button" data-scenario-effect="one" aria-pressed="false">후보 1만</button>
+            <button type="button" data-scenario-effect="two" aria-pressed="false">후보 2만</button>
+          </div>
+          <p id="effectStatus" class="routing-note effect-status" aria-live="polite" hidden></p>
+          <p id="populationImpactNote" class="routing-note"></p>
+        </section>
+        <section id="candidateEvidence" class="population-impact" aria-labelledby="candidateEvidenceTitle" hidden>
+          <h3 id="candidateEvidenceTitle">후보별 입지 비교</h3>
+          <div id="candidateComparison" aria-live="polite"></div>
+          <p id="candidateEvidenceNote" class="routing-note"></p>
+        </section>
+      </section>
+      <p class="data-note" id="mapDataNote">OpenStreetMap, P-실무 시설·출입구 조사와 심평원 의료시설 자료를 사용합니다. 출입구와 기준일은 시설 상세에서 확인할 수 있어요.</p>
+    </aside>
+
+    <section class="map-wrap" id="mapRegion" aria-label="관악구 생활권 지도">
+      <div id="map" aria-label="출발 지점을 선택할 수 있는 지도"></div>
+      <div class="map-origin">
+        <span aria-hidden="true"></span>
+        <div>
+          <strong id="currentStart">출발지 선택</strong>
+          <small id="mapTravelConditions">도보 · 1.4 m/s · 계단 포함</small>
+        </div>
+      </div>
+      <p id="mapStatus" class="map-status" role="status" hidden></p>
+      <p id="basemapStatus" class="map-status basemap-status" role="status" hidden>배경 지도를 불러올 수 없어 저장된 도로망을 표시합니다.</p>
+      <div class="map-layers">
+        <div class="layer-switch" role="group" aria-label="지도 레이어">
+          <button type="button" id="baseMap" aria-pressed="true">일반 지도</button>
+          <button type="button" id="gridMap" aria-pressed="false" aria-controls="populationLegend"><span class="grid-symbol" aria-hidden="true"></span><span id="gridMapLabel">격자 지도</span></button>
+          <button type="button" id="walkMap" aria-pressed="false" aria-controls="walkVolumeLegend"><span class="walk-symbol" aria-hidden="true"></span>보행 통행량</button>
+        </div>
+        <div class="layer-legends">
+          <section id="populationLegend" class="population-legend" aria-label="격자 인구 범례" hidden>
+            <h2 id="populationLegendTitle">100m 격자 인구</h2>
+            <p id="populationLegendYear">2024년 · 명</p>
+            <ul id="populationScale"></ul>
+          </section>
+          <section id="walkVolumeLegend" class="population-legend walk-legend" aria-label="보행 통행량 범례" hidden>
+            <h2>도로별 보행 통행량</h2>
+            <p id="walkVolumePeriod"></p>
+            <ul id="walkVolumeScale"></ul>
+            <p class="walk-source">통신사 자료 · 도보 추정</p>
+          </section>
+        </div>
+      </div>
+      <div class="map-legend" aria-label="보행시간 범례" id="mapLegend">
+        <div><i class="seg near"></i><span>5분 이내</span></div>
+        <div><i class="seg middle"></i><span>5–10분</span></div>
+        <div><i class="seg far"></i><span>10–15분</span></div>
+        <div><i class="boundary"></i><span id="boundaryLabel">관악구 경계</span></div>
+      </div>
+      <section class="map-legend" aria-label="격자 분석 범례" id="analysisLegend" hidden></section>
+      <button type="button" id="resetMap" class="reset-map">관악구 전체 보기</button>
+    </section>
+    <div id="agentPanel" class="agent-panel" aria-labelledby="agentTitle" hidden>
+      <div class="agent-panel-header">
+        <h3 id="agentTitle">AI에게 물어보기</h3>
+        <button type="button" id="agentClose" class="agent-close" aria-label="닫기">×</button>
+      </div>
+      <div id="agentLog" class="agent-log" role="log" aria-live="polite"></div>
+      <form id="agentForm" class="agent-form">
+        <label for="agentInput" class="sr-only">질문 입력</label>
+        <textarea id="agentInput" rows="1" placeholder="이곳에 질문하세요." autocomplete="off"></textarea>
+        <button type="submit" class="agent-send" aria-label="전송">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3.4 20.6 21 12 3.4 3.4 3.4 10.2 15 12 3.4 13.8Z" fill="currentColor"/></svg>
+        </button>
+      </form>
+    </div>
+  </main>
+  <noscript>지도를 사용하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+</body>
+</html>
