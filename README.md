@@ -2,6 +2,8 @@
 
 **한국어** · [English](README.en.md)
 
+**[시뮬레이터 실행](https://rlghks-rla.github.io/15-Minute-City-Simulator/)** · [애들레이드 바로 열기](https://rlghks-rla.github.io/15-Minute-City-Simulator/?region=adelaide)
+
 서울 관악구와 호주 애들레이드에서 **도보나 자전거로 15분 안에 어떤 생활시설에 닿을 수 있는지** 분석하는 웹 시뮬레이터입니다. 지도에서 사각지대를 확인하고 시설 후보를 추가했을 때 이동시간과 도달 인구가 어떻게 달라지는지 비교합니다.
 
 ## 제작 범위

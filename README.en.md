@@ -2,6 +2,8 @@
 
 [한국어](README.md) · **English**
 
+**[Launch the simulator](https://rlghks-rla.github.io/15-Minute-City-Simulator/?lang=en)** · [Open Adelaide](https://rlghks-rla.github.io/15-Minute-City-Simulator/?region=adelaide&lang=en)
+
 A web simulator for exploring **which everyday facilities are reachable within 15 minutes on foot or by bicycle** in Gwanak, Seoul, and Adelaide, Australia. Use the map to identify access gaps and compare how proposed facilities would change travel times and the number of residents with access.
 
 ## Project credits
