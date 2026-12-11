@@ -2,7 +2,7 @@
 
 **한국어** · [English](README.en.md)
 
-**[시뮬레이터 실행](https://rlghks-rla.github.io/15-Minute-City-Simulator/)** · [애들레이드 바로 열기](https://rlghks-rla.github.io/15-Minute-City-Simulator/?region=adelaide)
+**[시뮬레이터 실행](https://rlghks-rla.github.io/15-Minute-City-Simulator/)** · [애들레이드 바로 열기](https://rlghks-rla.github.io/15-Minute-City-Simulator/?region=adelaide) · [Gemini API 설정](#gemini-api-설정)
 
 서울 관악구와 호주 애들레이드에서 **도보나 자전거로 15분 안에 어떤 생활시설에 닿을 수 있는지** 분석하는 웹 시뮬레이터입니다. 지도에서 사각지대를 확인하고 시설 후보를 추가했을 때 이동시간과 도달 인구가 어떻게 달라지는지 비교합니다.
 
@@ -37,6 +37,49 @@ py -m http.server 8000 --bind 127.0.0.1 --directory dist
 3. **생활권 탐색**에서 출발지를 검색하거나 지도를 클릭합니다. **사각지대**에서는 시설 유형과 인구 격자 또는 인구구역을 선택합니다. **개선안 비교**에서는 시설 유형을 고르고 후보를 지정하거나 추천받을 수 있습니다.
 
 배경 지도와 관악구의 Gemini 질의에는 인터넷 연결이 필요합니다. 빠르게 지도를 보려면 `dist/index.html`을 브라우저에서 열 수 있어요. CSV는 저장한 지역에서 불러오면 같은 조건으로 다시 계산합니다. 두 언어에서 저장한 CSV를 서로 불러올 수 있으며, 영어로 표시된 관악구 지명·주소도 한글로 검색할 수 있습니다. [지명 로마자 표기에 사용한 KOROMAN](https://github.com/gerosyab/koroman)
+
+## Gemini API 설정
+
+관악구 **AI** 에이전트는 시뮬레이터를 로컬에서 실행하고 본인의 Gemini API 키를 설정하면 사용할 수 있습니다. 지도 탐색, 사각지대 진단, 개선안 비교는 공개 시뮬레이터에서도 바로 사용할 수 있습니다.
+
+1. **코드 받기.** 이 저장소를 클론하거나 GitHub의 **Code → Download ZIP**에서 내려받아 압축을 풉니다. 이미 클론했다면 저장소 폴더에서 `git pull --ff-only`로 최신 코드를 받습니다.
+2. **API 키 발급.** Google 계정으로 로그인해 프로젝트를 선택하고 **API 키 만들기**를 누릅니다. 발급받은 키를 복사합니다. [Google AI Studio API 키](https://aistudio.google.com/apikey)
+3. **로컬 설정 파일 만들기.** 저장소 폴더에서 명령을 실행합니다. `dist/agent-config.js`가 이미 있으면 그 파일을 엽니다.
+
+   **macOS·Linux**
+
+   ```sh
+   test -e dist/agent-config.js || cp dist/agent-config.example.js dist/agent-config.js
+   ```
+
+   텍스트 편집기로 `dist/agent-config.js`를 엽니다. macOS에서는 `open -e dist/agent-config.js`로 열 수 있습니다.
+
+   **Windows PowerShell**
+
+   ```powershell
+   if (-not (Test-Path .\dist\agent-config.js)) {
+       Copy-Item .\dist\agent-config.example.js .\dist\agent-config.js
+   }
+   notepad .\dist\agent-config.js
+   ```
+
+4. **키 저장.** `apiKey: ''`의 따옴표 안에 본인의 키를 넣고 저장합니다. 모델과 API 주소는 예제 파일의 기본값을 사용합니다.
+
+   ```js
+   apiKey: '여기에_발급받은_키',
+   ```
+
+5. **AI 답변 확인.** [시작하기](#시작하기)의 명령으로 로컬 서버를 실행합니다. 브라우저에서 관악구를 선택하고 오른쪽 위 **AI** 버튼을 눌러 “관악드림타운 대표 격자에서 걸어서 가장 가까운 도서관까지 몇 분?”이라고 물어봅니다. 이어서 “그 격자에서 약국까지도 알려주고 보행 통행량도 켜줘”라고 물어볼 수 있습니다. [관악구 로컬 화면 열기](http://127.0.0.1:8000/?lang=ko)
+
+실제 키는 Git에서 제외되는 `dist/agent-config.js`에만 보관합니다. 키를 GitHub에 커밋하거나 채팅에 공유하지 마세요.
+
+| 화면에 뜨는 상황 | 확인할 내용 |
+| --- | --- |
+| API 키가 설정되지 않았다는 안내 | 로컬 주소에서 실행 중인지, `dist/agent-config.js`에 `apiKey`를 입력하고 저장했는지 확인한 뒤 새로고침합니다. |
+| AI 연결 오류 | 인터넷 연결과 Google AI Studio에서 발급받은 키의 프로젝트 설정을 확인합니다. |
+| 요청 과다 또는 서버 혼잡 | 잠시 후 다시 요청합니다. 요청 한도는 모델과 프로젝트의 사용 등급에 따라 달라집니다. |
+
+[Gemini API 키 안내](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini API 요청 한도](https://ai.google.dev/gemini-api/docs/rate-limits)
 
 ## 관악구 · 팀 프로젝트
 
@@ -93,45 +136,6 @@ py -m http.server 8000 --bind 127.0.0.1 --directory dist
 아파트·공동주택, 행정동 등 지도 지명, 수록된 상점·역·건물, 도로명주소를 출발 위치에서 검색할 수 있습니다. 추가한 장소는 검색용입니다. OSM 단지 경계를 실제 도로가 통과하는 위치를 해당 단지의 지도상 진입점으로 사용합니다. 진입로 자료가 없는 장소는 확인된 위치를 지도에 표시하며, 출입구를 직접 지정하면 경로를 계산할 수 있습니다.
 
 검색 자료는 [관악구 공동주택 현황](https://www.data.go.kr/data/15039534/fileData.do), [한국부동산원 공동주택 단지 식별정보](https://www.data.go.kr/data/15106861/fileData.do), 관악구의 서울시 건축물대장 표제부, 기존 지적도와 OSM 자료를 결합해 작성했습니다. 주소와 필지를 대조한 위치는 필지의 대표점입니다. 자료에 따라 검색할 수 있는 장소가 달라집니다.
-
-### Gemini AI 실행하기
-
-지도 탐색, 사각지대 진단, 개선안 비교는 키 없이 실행할 수 있습니다. Gemini를 사용하는 AI 질의응답을 이용하려면 각자 발급받은 키를 로컬에 설정합니다.
-
-1. Google 계정으로 로그인한 뒤 프로젝트를 선택하고 **API 키 만들기**를 눌러 발급된 키를 복사합니다. [Google AI Studio API 키](https://aistudio.google.com/apikey)
-2. 저장소 폴더에서 운영체제에 맞는 명령을 실행합니다. 이미 `dist/agent-config.js`가 있으면 파일 복사를 건너뛰고 기존 파일을 엽니다.
-
-   **Mac**
-
-   ```sh
-   cp dist/agent-config.example.js dist/agent-config.js
-   open -e dist/agent-config.js
-   ```
-
-   **Windows PowerShell**
-
-   ```powershell
-   Copy-Item .\dist\agent-config.example.js .\dist\agent-config.js
-   notepad .\dist\agent-config.js
-   ```
-
-3. 열린 `dist/agent-config.js`에서 `apiKey: ''`의 따옴표 안에 발급받은 키를 넣고 저장합니다. 모델 이름, 대체 모델, API 주소는 예제 파일의 기본값을 사용합니다.
-
-   ```js
-   apiKey: '여기에_발급받은_키',
-   ```
-
-`dist/agent-config.js`는 Git에서 제외됩니다. 발급받은 키는 로컬 설정 파일에서 관리합니다.
-
-오른쪽 위 **AI** 버튼을 눌러 “관악드림타운 대표 격자에서 걸어서 가장 가까운 도서관까지 몇 분?”이라고 물어봅니다. 답변의 격자 번호를 지도에서 확인하고, 이어서 “그 격자에서 약국까지도 알려주고 보행 통행량도 켜줘”라고 물어보면 후속 질문과 레이어 전환을 함께 확인할 수 있습니다.
-
-| 화면에 뜨는 상황 | 확인할 내용 |
-| --- | --- |
-| API 키가 설정되지 않았다는 안내 | 파일명이 `dist/agent-config.js`인지와 `apiKey`가 채워졌는지 확인한 뒤 새로고침합니다. |
-| AI 연결에 문제가 생겼다는 안내 | 인터넷 연결과 API 키가 발급된 프로젝트 설정을 확인합니다. 설정 파일을 고쳤다면 저장하고 브라우저를 새로고침합니다. |
-| 요청 과다 또는 서버 혼잡 안내 | 잠시 기다렸다가 다시 질문합니다. 요청 한도는 모델과 프로젝트의 사용 등급에 따라 다르며, 일시적인 오류가 이어지면 설정된 대체 모델로 전환을 시도합니다. |
-
-Google AI Studio에서 본인 프로젝트의 사용 등급과 한도를 확인할 수 있습니다. [Gemini API 키 안내](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini API 요청 한도](https://ai.google.dev/gemini-api/docs/rate-limits)
 
 ## 애들레이드 · 개인 확장
 

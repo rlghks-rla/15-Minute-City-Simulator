@@ -2,7 +2,7 @@
 
 [한국어](README.md) · **English**
 
-**[Launch the simulator](https://rlghks-rla.github.io/15-Minute-City-Simulator/?lang=en)** · [Open Adelaide](https://rlghks-rla.github.io/15-Minute-City-Simulator/?region=adelaide&lang=en)
+**[Launch the simulator](https://rlghks-rla.github.io/15-Minute-City-Simulator/?lang=en)** · [Open Adelaide](https://rlghks-rla.github.io/15-Minute-City-Simulator/?region=adelaide&lang=en) · [Gemini API setup](#gemini-api-setup)
 
 A web simulator for exploring **which everyday facilities are reachable within 15 minutes on foot or by bicycle** in Gwanak, Seoul, and Adelaide, Australia. Use the map to identify access gaps and compare how proposed facilities would change travel times and the number of residents with access.
 
@@ -37,6 +37,49 @@ py -m http.server 8000 --bind 127.0.0.1 --directory dist
 3. In **Explore**, search for a starting point or click the map. In **Access gaps**, select a facility type and a grid cell or population area. In **Compare sites**, choose a facility type and place candidate entrances or request recommendations.
 
 The online basemap and Gwanak's Gemini features require an internet connection. You can open `dist/index.html` directly to preview the map. Import a CSV in the region where it was saved to rerun the analysis. CSV results can be imported in either language. Gwanak place names and addresses displayed in Latin script can also be searched in Hangul. [KOROMAN romanisation library](https://github.com/gerosyab/koroman)
+
+## Gemini API setup
+
+The Gwanak **AI** assistant runs in your local copy of the simulator with your own Gemini API key. Map exploration, access gaps and site comparisons are available in the public simulator without setup.
+
+1. **Get the code.** Clone this repository or download and extract it using **Code → Download ZIP** on GitHub. If you already cloned it, run `git pull --ff-only` from the repository folder.
+2. **Create an API key.** Sign in with your Google account, select a project and choose **Create API key**. Copy your key. [Google AI Studio API keys](https://aistudio.google.com/apikey)
+3. **Create the local configuration file.** Run the commands from the repository folder. If `dist/agent-config.js` already exists, open that file.
+
+   **macOS and Linux**
+
+   ```sh
+   test -e dist/agent-config.js || cp dist/agent-config.example.js dist/agent-config.js
+   ```
+
+   Open `dist/agent-config.js` in a text editor. On macOS, you can run `open -e dist/agent-config.js`.
+
+   **Windows PowerShell**
+
+   ```powershell
+   if (-not (Test-Path .\dist\agent-config.js)) {
+       Copy-Item .\dist\agent-config.example.js .\dist\agent-config.js
+   }
+   notepad .\dist\agent-config.js
+   ```
+
+4. **Save your key.** Paste your key between the quotes in `apiKey: ''` and save the file. Use the model and API URL settings from the example.
+
+   ```js
+   apiKey: 'YOUR_GEMINI_API_KEY',
+   ```
+
+5. **Try the assistant.** Start the local server using the command in [Getting started](#getting-started). Select Gwanak in the browser and click **AI** in the upper-right corner. Select a populated cell and ask “How long does it take to walk to the nearest library from the selected cell?” You can follow up with “What about the nearest pharmacy? Show foot traffic too.” [Open Gwanak locally](http://127.0.0.1:8000/?lang=en)
+
+Keep your actual key in the Git-ignored `dist/agent-config.js` file on your computer. Avoid committing it to GitHub or sharing it in chat.
+
+| What you see | What to check |
+| --- | --- |
+| API key missing | Check that you opened the local address, entered and saved `apiKey` in `dist/agent-config.js`, then reload the page. |
+| AI connection error | Check your internet connection and the project settings for the key in Google AI Studio. |
+| Rate limit or server overload | Wait briefly and try again. Request limits depend on the model and your project's usage tier. |
+
+[Gemini API key guide](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
 
 ## Gwanak · Team project
 
@@ -94,24 +137,6 @@ After updating the road network, regenerate the elevation data from a spreadshee
 ### Places and addresses
 
 Search for apartment complexes, neighbourhoods, registered shops and buildings, station names and street addresses. Where a mapped road crosses an OSM apartment boundary, it provides a possible entry point. You can also choose an entrance on the map when an access route is unavailable. Addresses matched to parcels use parcel representative points. [Gwanak apartment records](https://www.data.go.kr/data/15039534/fileData.do) · [Korea Real Estate Board apartment IDs](https://www.data.go.kr/data/15106861/fileData.do)
-
-### Running the Gemini assistant
-
-The optional Gwanak AI assistant uses a local Gemini API key. Create a key in Google AI Studio and copy the example file in the repository folder. If the local file already exists, open it directly. [Google AI Studio API keys](https://aistudio.google.com/apikey)
-
-**macOS and Linux**
-
-```sh
-cp dist/agent-config.example.js dist/agent-config.js
-```
-
-**Windows PowerShell**
-
-```powershell
-Copy-Item .\dist\agent-config.example.js .\dist\agent-config.js
-```
-
-Open `dist/agent-config.js`, enter your key in `apiKey` and reload the app. The configuration file is ignored by Git. To try the assistant, select a populated cell and ask “How long does it take to walk to the nearest library from the selected cell?” Follow up with “What about the nearest pharmacy? Show foot traffic too.” If the API reports a quota or connection error, check the project's key and usage in Google AI Studio. [Gemini API key guidance](https://ai.google.dev/gemini-api/docs/api-key) · [Gemini API rate limits](https://ai.google.dev/gemini-api/docs/rate-limits)
 
 ## Adelaide · Independent extension
 
