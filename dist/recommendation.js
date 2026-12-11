@@ -136,7 +136,50 @@
     };
   }
 
-  const api = { recommend, minimumArea };
+  async function recommendByPopulation({ routing, baseline, points, limit, gateDistance, signal }) {
+    const { network, origins, rows, speed, walkingSpeed } = baseline;
+    const gaps = rows.flatMap(({ cell, kind }, index) => kind === 'gap' && cell.population > 0
+      ? [{ origin: origins[index], cell }] : []);
+    if (!gaps.length) return { one: null, two: null, checked: 0 };
+
+    const candidates = points.flatMap((point, index) => {
+      const entrance = routing.snap(network, point, gateDistance);
+      return entrance ? [{ point, entrance, index, population: 0, cells: [] }] : [];
+    });
+    let deadline = performance.now() + 20;
+    for (const { origin, cell } of gaps) {
+      if (performance.now() >= deadline) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        deadline = performance.now() + 20;
+      }
+      signal?.throwIfAborted();
+      const search = routing.explore(network, origin, speed, limit, walkingSpeed);
+      for (const candidate of candidates) {
+        if (routing.arrive(network, search, candidate.entrance).seconds > limit) continue;
+        candidate.population += cell.population;
+        candidate.cells.push(cell);
+      }
+    }
+
+    const byPopulation = (a, b) => b.population - a.population || a.index - b.index;
+    const ranking = candidates.filter(candidate => candidate.population > 0).sort(byPopulation);
+    const first = ranking[0];
+    if (!first) return { one: null, two: null, checked: candidates.length };
+    const firstCells = new Set(first.cells);
+    const alternatives = ranking.slice(1).filter(candidate => routing.meters(first.point, candidate.point) >= PREFERRED_SEPARATION_M);
+    for (const candidate of alternatives) {
+      candidate.additional = candidate.cells.reduce((sum, cell) => sum + (firstCells.has(cell) ? 0 : cell.population), 0);
+    }
+    alternatives.sort((a, b) => b.additional - a.additional || byPopulation(a, b));
+    const second = alternatives[0];
+    return {
+      one: { point: first.point, population: first.population },
+      two: second ? { point: second.point, population: second.population, additional: second.additional } : null,
+      checked: candidates.length,
+    };
+  }
+
+  const api = { recommend, minimumArea, recommendByPopulation };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.FacilityRecommendation = api;
 })(globalThis);

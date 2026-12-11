@@ -226,7 +226,8 @@ def split_line(refs, nodes):
     return runs
 
 
-def build_network(nodes, ways, node_tags, bicycle=False):
+def build_network(nodes, ways, node_tags, bicycle=False, *, bounds=BBOX, walk_allowed=walkable,
+                  water_names=("도림천", "안양천", "신림천", "봉천천"), surveyed_stretches=SURVEYED_WALK_STRETCHES):
     kept_nodes = {}
     output_coords, edges, water = [], [], []
     streets = {}
@@ -244,14 +245,14 @@ def build_network(nodes, ways, node_tags, bicycle=False):
     node_allowed = bicycle_node_allowed if bicycle else allowed_node
     for way_id, obj in sorted(ways.items()):
         tags, refs = obj.get("tags", {}), obj.get("nodes", [])
-        if not bicycle and tags.get("waterway") in {"river", "stream"} and tags.get("name") in {"도림천", "안양천", "신림천", "봉천천"}:
+        if not bicycle and tags.get("waterway") in {"river", "stream"} and tags.get("name") in water_names:
             water.extend(split_line(refs, nodes))
         if bicycle:
             tag_flags = bicycle_flags(tags)
-        elif walkable(tags):
+        elif walk_allowed(tags):
             tag_flags = flags(tags)
-        elif way_id in SURVEYED_WALK_STRETCHES and walkable(tags, surveyed=True):
-            start, end = SURVEYED_WALK_STRETCHES[way_id]
+        elif way_id in surveyed_stretches and walkable(tags, surveyed=True):
+            start, end = surveyed_stretches[way_id]
             if start not in refs or end not in refs:
                 continue
             lo, hi = sorted([refs.index(start), refs.index(end)])
@@ -269,7 +270,7 @@ def build_network(nodes, ways, node_tags, bicycle=False):
             if length < 0.05:
                 continue
             edges.append([index(left), index(right), round(length, 2), tag_flags])
-            if tags.get("name") and inside_box(*t1):
+            if tags.get("name") and inside_box(*t1, bounds):
                 streets.setdefault(tags["name"], [tags["name"], *t1])
     return output_coords, edges, water, list(streets.values())
 

@@ -10,11 +10,12 @@
 
 const SHARE_VERSION = 1;
 const SHARE_CODE_LABEL = '재현 코드';
+const SHARE_CODE_ENGLISH = 'Reproduction code';
 
 function shareStatus(text) {
   const node = byId('shareStatus');
   if (!node) return;
-  node.textContent = text;
+  node.textContent = labelText(text);
   node.hidden = !text;
 }
 
@@ -24,18 +25,20 @@ function shareRound(point) {
 
 // 현재 화면의 분석 조건 → 재현에 필요한 최소 정보
 function shareSnapshot() {
-  if (!scenario.origin) return null;
+  if (!scenario.origin && (activeRegion.projectTools || (!scenario.one && !scenario.two))) return null;
   const place = slot => scenario[slot] ? { name: scenario[slot].name, point: shareRound(scenario[slot].point) } : null;
   const auto = !!recommendationReport && recommendationContext === recommendationKey();
   return {
     v: SHARE_VERSION,
-    origin: { name: scenario.origin.name, point: shareRound(scenario.origin.point), gridId: scenario.origin.gridId ?? null },
+    region: regionId,
+    origin: scenario.origin ? { name: scenario.origin.name, point: shareRound(scenario.origin.point), gridId: scenario.origin.gridId ?? null } : null,
     type: scenario.type,
     one: place('one'),
     two: place('two'),
     auto, // 자동(또는 AI) 추천 결과면, 불러올 때 같은 추천을 다시 계산한다
     transport: state.transport,
     speed: state.speeds[state.transport],
+    footSpeed: state.speeds.foot,
     avoidStairs: state.avoidStairs,
   };
 }
@@ -51,7 +54,9 @@ function shareDecode(code) {
   const base64 = code.trim().replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(base64 + '==='.slice((base64.length + 3) % 4));
   const snapshot = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, ch => ch.charCodeAt(0))));
-  if (snapshot?.v !== SHARE_VERSION || !snapshot.origin?.point) throw new Error('지원하지 않는 재현 코드예요.');
+  if (snapshot?.v !== SHARE_VERSION || !(snapshot.origin?.point || (snapshot.region === 'adelaide' && (snapshot.one?.point || snapshot.two?.point)))) {
+    throw new Error('지원하지 않는 재현 코드예요.');
+  }
   return snapshot;
 }
 
@@ -116,32 +121,43 @@ function shareCsvValue(value) {
 
 function shareBuildCsv(snapshot, code) {
   const rows = [];
-  const add = (...cells) => rows.push(cells.map(shareCsvValue).join(','));
+  const add = (...cells) => rows.push(cells.map(cell => shareCsvValue(labelText(cell))).join(','));
   const typeLabel = SCENARIO_FACILITY_TYPES.get(snapshot.type)?.label ?? snapshot.type;
   const profile = profiles[snapshot.transport];
   const coord = point => point ? point[0] + ', ' + point[1] : '';
   const excluded = shareExcludedPopulation();
   const populationYear = window.GWANAK_POPULATION?.features?.[0]?.properties?.year ?? '';
 
-  add('관악구 15분 생활권 · 개선안 비교 결과');
-  add('저장 시각', new Date().toLocaleString('ko-KR'));
+  add(bilingual(`${activeRegion.name} 15분 생활권 · 개선안 비교 결과`,
+    `${labelText(activeRegion.name)} 15-minute city · Site comparison results`));
+  add('저장 시각', new Date().toLocaleString(numberLocale));
   add('');
   add('[분석 조건]');
-  add('검토 지역', snapshot.origin.name, coord(snapshot.origin.point) + (snapshot.origin.gridId ? ' · 격자 ' + snapshot.origin.gridId : ''));
+  const origin = snapshot.origin;
+  add('검토 지역', origin ? placeText(origin.name) : bilingual('애들레이드 시 전역', 'City of Adelaide'), coord(origin?.point)
+    + (origin?.gridId ? bilingual(' · 격자 ', ' · cell ') + placeText(origin.gridId) : ''));
   add('추가할 시설 유형', typeLabel);
-  add('후보 1', snapshot.one?.name ?? '없음', coord(snapshot.one?.point));
-  add('후보 2', snapshot.two?.name ?? '없음', coord(snapshot.two?.point));
-  add('후보 선정 방식', snapshot.auto ? '자동 추천(면적·용도지역·도로 접면 기준 적용)' : '사용자 지정');
-  add('이동 조건', profile.name + ' · ' + snapshot.speed.toFixed(profile.digits) + ' ' + profile.unit + ' · ' + (snapshot.avoidStairs ? '계단 제외' : '계단 포함'));
-  add('생활권 기준', Math.round(MAX_TIME / 60) + '분');
+  add('후보 1', placeText(snapshot.one?.name) ?? '없음', coord(snapshot.one?.point));
+  add('후보 2', placeText(snapshot.two?.name) ?? '없음', coord(snapshot.two?.point));
+  const criteria = activeRegion.projectTools ? '자동 추천(면적·용도지역·도로 접면 기준 적용)' : '자동 추천(신규 15분 도달 인구 기준)';
+  add('후보 선정 방식', snapshot.auto ? criteria : '사용자 지정');
+  add('이동 조건', labelText(profile.name) + ' · ' + snapshot.speed.toFixed(profile.digits) + ' ' + profile.unit
+    + ' · ' + labelText(snapshot.avoidStairs ? '계단 제외' : '계단 포함'));
+  add('생활권 기준', Math.round(MAX_TIME / 60) + bilingual('분', ' min'));
   add('');
   add('[데이터 기준]');
-  add('인구', `SGIS ${populationYear} 총인구 100m 격자 (한국에스리 공개 레이어)`);
-  add('보행 통행량', 'CAMUS Lab 보행 추정 통행' + (walkVolume ? ' · ' + walkPeriod() : ''));
-  add('필지·부지', '지적도 · 도시계획(용도지역) · 건축물대장');
-  add('시설', 'OpenStreetMap · P-실무 시설·출입구 조사 · 심평원 의료시설 (시설별 기준일은 지도 시설 상세 참고)');
+  if (activeRegion.projectTools) {
+    add('인구', bilingual(`SGIS ${populationYear} 총인구 100m 격자 (한국에스리 공개 레이어)`, `SGIS ${populationYear} population in 100 m grid cells (Esri Korea public layer)`));
+    add('보행 통행량', bilingual('CAMUS Lab 보행 추정 통행', 'CAMUS Lab estimated walking trips') + (walkVolume ? ' · ' + walkPeriod() : ''));
+    add('필지·부지', '지적도 · 도시계획(용도지역) · 건축물대장');
+    add('시설', 'OpenStreetMap · P-실무 시설·출입구 조사 · 심평원 의료시설 (시설별 기준일은 지도 시설 상세 참고)');
+  } else {
+    add('인구', bilingual('호주 통계청 2021년 Mesh Block 거주 인구', 'Australian Bureau of Statistics 2021 Mesh Block population'));
+    add('시설', 'OpenStreetMap');
+  }
   add('집계 제외 인구', excluded
-    ? `${excluded.population.toLocaleString('ko-KR')}명 (도로망에 연결되지 않은 거주 격자 ${excluded.grids.toLocaleString('ko-KR')}곳, 접근성 집계에서 제외)`
+    ? bilingual(`${people(excluded.population)} (도로망에 연결되지 않은 거주 ${activeRegion.populationUnit} ${excluded.grids.toLocaleString(numberLocale)}곳, 접근성 집계에서 제외)`,
+      `${people(excluded.population)} in ${excluded.grids.toLocaleString(numberLocale)} populated ${activeRegion.projectTools ? 'cells' : 'Mesh Blocks'} without a network connection`)
     : '산출 불가');
   add('');
 
@@ -170,7 +186,7 @@ function shareBuildCsv(snapshot, code) {
   }
 
   add('[재현]');
-  add(SHARE_CODE_LABEL, code);
+  add(bilingual(SHARE_CODE_LABEL, SHARE_CODE_ENGLISH), code);
   add('불러오는 방법', '지도 앱의 개선안 비교 탭에서 "CSV 불러오기"로 이 파일을 열면 같은 조건으로 다시 계산돼요.');
   return '﻿' + rows.join('\r\n'); // 엑셀 한글 깨짐 방지(BOM)
 }
@@ -192,7 +208,8 @@ function shareFilename(snapshot) {
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`
     + `-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
-  return `관악구 개선안 비교 ${safe(snapshot.origin.name)} ${safe(typeLabel)} ${stamp}.csv`;
+  const title = bilingual(`${activeRegion.name} 개선안 비교`, `${labelText(activeRegion.name)} site comparison`);
+  return `${title} ${safe(placeText(snapshot.origin?.name ?? bilingual('시 전역', 'citywide')))} ${safe(labelText(typeLabel))} ${stamp}.csv`;
 }
 
 // ---- 불러오기: 조건을 화면에 다시 적용하고 재계산 ----
@@ -201,8 +218,11 @@ function shareSamePoint(a, b) {
 }
 
 async function shareApply(snapshot) {
-  if (snapshot.transport && snapshot.transport !== state.transport) {
-    document.querySelector(`[data-transport="${snapshot.transport}"]`)?.click();
+  const transport = Object.hasOwn(profiles, snapshot.transport) ? snapshot.transport : state.transport;
+  await loadNetwork(transport);
+  if (Number.isFinite(snapshot.footSpeed)) state.speeds.foot = snapshot.footSpeed;
+  if (transport !== state.transport) {
+    document.querySelector(`[data-transport="${transport}"]`)?.click();
   }
   if (Number.isFinite(snapshot.speed)) {
     state.speeds[state.transport] = snapshot.speed;
@@ -213,8 +233,16 @@ async function shareApply(snapshot) {
 
   clearRecommendation();
   if (SCENARIO_FACILITY_TYPES.has(snapshot.type)) scenario.type = byId('scenarioType').value = snapshot.type;
-  scenario.origin = { name: snapshot.origin.name, point: snapshot.origin.point, ...(snapshot.origin.gridId ? { gridId: snapshot.origin.gridId } : {}) };
-  setPlaceInput('scenarioOrigin', scenario.origin);
+  if (snapshot.origin) {
+    const { name, point, gridId } = snapshot.origin;
+    const registered = !gridId && searchPlaces.find(place => place.name === name && shareSamePoint(place.point, point));
+    scenario.origin = registered || { name, point, ...(gridId ? { gridId } : {}) };
+    setPlaceInput('scenarioOrigin', scenario.origin);
+  } else {
+    scenario.origin = null;
+    byId('scenarioOrigin').value = '';
+    delete selections.scenarioOrigin;
+  }
   scenario.one = scenario.two = null;
   scenario.effect = 'both';
   setScenarioTarget('one');
@@ -236,11 +264,21 @@ async function shareApply(snapshot) {
 
 async function shareApplyCode(code, source) {
   try {
-    const message = await shareApply(shareDecode(code));
-    shareStatus(source + ' ' + message);
+    const snapshot = shareDecode(code);
+    const savedRegion = snapshot.region ?? 'gwanak';
+    if (savedRegion !== regionId) {
+      const name = regions.get(savedRegion)?.name;
+      if (!name) throw new Error('Unknown region');
+      shareStatus(bilingual(`${name}에서 저장한 분석입니다. 상단 지역을 ${name}(으)로 바꾼 다음 다시 불러와 주세요.`,
+        `This analysis was saved in ${labelText(name)}. Switch to ${labelText(name)} and import it there.`));
+      return;
+    }
+    const message = await shareApply(snapshot);
+    shareStatus(labelText(source) + ' ' + labelText(message));
   } catch (err) {
     console.warn('[share] 재현 실패', err);
-    shareStatus(source + ' 재현 코드를 읽지 못했어요. 이 앱에서 저장한 링크나 CSV인지 확인해 주세요.');
+    shareStatus(labelText(source) + bilingual(' 재현 코드를 읽지 못했어요. 이 앱에서 저장한 링크나 CSV인지 확인해 주세요.',
+      ' The reproduction code could not be read. Check that the link or CSV came from this app.'));
   }
 }
 
@@ -278,7 +316,7 @@ function shareSetup() {
     // 저장에 성공하면 3초 동안 버튼을 초록색 '저장 완료'로 바꾼다
     clearTimeout(exportButton.savedTimer);
     exportButton.dataset.label ??= exportButton.textContent;
-    exportButton.textContent = '✓ 저장 완료';
+    exportButton.textContent = labelText('✓ 저장 완료');
     exportButton.classList.add('is-saved');
     exportButton.savedTimer = setTimeout(() => {
       exportButton.classList.remove('is-saved');
@@ -292,9 +330,11 @@ function shareSetup() {
     fileInput.value = '';
     if (!file) return;
     const text = await file.text();
-    const line = text.split(/\r?\n/).find(row => row.replace(/^﻿/, '').startsWith(SHARE_CODE_LABEL + ','));
-    if (!line) return shareStatus('이 CSV에서 재현 코드를 찾지 못했어요.');
-    shareApplyCode(line.slice(SHARE_CODE_LABEL.length + 1).replace(/^"|"$/g, ''), `"${file.name}"을 불러왔어요.`);
+    const rows = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+    const row = rows.find(value => [SHARE_CODE_LABEL, SHARE_CODE_ENGLISH].some(label => value.startsWith(label + ',')));
+    if (!row) return shareStatus('이 CSV에서 재현 코드를 찾지 못했어요.');
+    shareApplyCode(row.slice(row.indexOf(',') + 1).replace(/^"|"$/g, ''),
+      bilingual(`"${file.name}"을 불러왔어요.`, `Loaded “${placeText(file.name)}”.`));
   });
 
   // 링크로 열었으면(#s=...) 바로 재현
